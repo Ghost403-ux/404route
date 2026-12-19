@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>404Route — dApp RPC through the Nym mixnet</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0b0f14;color:#e8eef4}
+header{padding:28px 20px 8px;max-width:920px;margin:auto}
+h1{margin:0;font-size:42px}h1 span{color:#7ee2a8}.sub{color:#9fb3c8}
+main{max-width:920px;margin:auto;padding:16px 20px 48px;display:grid;gap:16px}
+.card{background:#131a22;border:1px solid #33475c;border-radius:16px;padding:18px}
+label{display:block;font-size:13px;color:#9fb3c8;margin:10px 0 4px}
+select,input{width:100%;padding:11px;border-radius:10px;border:1px solid #33475c;background:#0b0f14;color:#fff;font-size:16px;box-sizing:border-box}
+button{margin-top:14px;width:100%;padding:14px;border:0;border-radius:12px;background:#7ee2a8;color:#06281a;font-weight:700;font-size:16px}
+.row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #22303f}
+pre{white-space:pre-wrap;background:#0b0f14;border:1px solid #22303f;border-radius:12px;padding:14px;overflow:auto}
+.warn{color:#ffd166}.hop{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.hop span{background:#1b2836;border:1px solid #33475c;padding:6px 10px;border-radius:999px;font-size:13px}
+.bar{height:12px;background:#22303f;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#7ee2a8}
+</style></head><body>
+<header><h1>404<span>Route</span></h1>
+<p class="sub">Your wallet signs locally. Your RPC provider still logs your home IP next to your address.
+404Route sends dApp RPC traffic through the <b>Nym mixnet</b> (SOCKS5 proxy mode → Network Requester)
+so the provider sees an Exit Gateway — the IP↔wallet link breaks.</p>
+<p class="warn">⚠️ Dry-run simulator: every number is <b>simulated</b> from documented Nym defaults. No live mixnet client runs here.</p></header>
+<main>
+<section class="card"><h2>Latency / privacy tradeoff simulator</h2>
+<label>Routing profile</label><select id="profile"></select>
+<label>RPC method</label><select id="method"></select>
+<label>Assumed clearnet base RTT to RPC (ms)</label><input id="rtt" type="number" value="80" min="0">
+<button id="run">Simulate 200 round trips</button>
+<div class="hop"><span>Wallet / dApp</span><span>→ Entry Gateway</span><span>→ Mix L1 ⏳</span><span>→ Mix L2 ⏳</span><span>→ Mix L3 ⏳</span><span>→ Exit Gateway (Network Requester)</span><span>→ RPC provider</span></div>
+<div id="out"></div></section>
+<section class="card"><h2>Leak checklist</h2><div id="leaks"></div></section>
+<section class="card"><h2>Real integration plan (nym-sdk SOCKS5)</h2><pre id="plan"></pre></section>
+<section class="card"><h2>Routing report (simulated + measured blanks)</h2>
+<button id="reportBtn">Generate routing report</button><pre id="report">Press generate…</pre></section>
+</main>
+<script type="module">
+import { PROFILES, RPC_METHODS, simulateBatch, privacyScore, leakChecklist, buildSocks5Plan, routingReport } from "./lib.mjs";
+const $=id=>document.getElementById(id);
+for(const p of Object.values(PROFILES)) $("profile").insertAdjacentHTML("beforeend",`<option value="${p.id}"${p.id==="balanced"?" selected":""}>${p.label}</option>`);
+for(const m of Object.keys(RPC_METHODS)) $("method").insertAdjacentHTML("beforeend",`<option>${m}</option>`);
+$("plan").textContent = buildSocks5Plan({}).rustSketch + "\n\n" + buildSocks5Plan({}).gate;
+function render(){
+  const profileId=$("profile").value, method=$("method").value, baseRttMs=+$("rtt").value||0;
+  const direct=simulateBatch({profileId:"direct",method,baseRttMs});
+  const routed=simulateBatch({profileId,method,baseRttMs});
+  const score=privacyScore(profileId);
+  $("out").innerHTML=`
+   <div class="row"><span>Direct p50 / p90 (simulated)</span><b>${direct.p50Ms} / ${direct.p90Ms} ms</b></div>
+   <div class="row"><span>${profileId} p50 / p90 / p99 (simulated)</span><b>${routed.p50Ms} / ${routed.p90Ms} / ${routed.p99Ms} ms</b></div>
+   <div class="row"><span>RPC provider sees</span><b>${PROFILES[profileId].ipVisibleToRpc?"your home IP + wallet":"Exit Gateway IP only"}</b></div>
+   <div class="row"><span>Privacy score (heuristic)</span><b>${score}/100</b></div>
+   <div class="bar"><i style="width:${score}%"></i></div>`;
+  $("leaks").innerHTML = leakChecklist({profileId}).map(l=>
+    `<div class="row"><span>${l.leak}<br><small>${l.fix}</small></span><b>${l.status}</b></div>`).join("");
+}
+$("run").onclick=render; $("profile").onchange=render; $("method").onchange=render; render();
+$("reportBtn").onclick=()=>{ $("report").textContent =
+  routingReport({profileId:$("profile").value,method:$("method").value,baseRttMs:+$("rtt").value||0}).markdown; };
+</script></body></html>

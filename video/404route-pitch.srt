@@ -1,0 +1,23 @@
+1
+00:00:00,000 --> 00:00:12,333
+Your wallet signs locally, but your RPC provider still logs your home IP next to your wallet address, on every single balance check. 404Route breaks that link on BNB Chain.
+
+2
+00:00:12,333 --> 00:00:23,400
+Traffic enters the Nym mixnet, crosses three mix layers that delay and reorder packets, and exits through a Network Requester. The provider sees an Exit Gateway, never you.
+
+3
+00:00:23,400 --> 00:00:36,133
+Integration is proxy mode: the Rust nym-sdk SOCKS5 client exposes a local socks5h proxy, DNS resolves at the exit, and your dApp just points its HTTP client at it.
+
+4
+00:00:36,133 --> 00:00:48,200
+Balanced mixing adds a few hundred simulated milliseconds. Strong profiles cost more and hide more. Our simulator shows the tradeoff per RPC method, before you commit.
+
+5
+00:00:48,200 --> 00:01:01,267
+This demo is a dry run. No live mixnet client, no fake measurements. The routing report ships with blank measured columns and a checklist for the real run. Ten of ten tests pass.
+
+6
+00:01:01,267 --> 00:01:13,733
+Network privacy for dApp RPC traffic, built on the Nym mixnet for BNB Chain. Roadmap: live client measurements, wallet extension toggle, per-method auto routing. Thank you.
